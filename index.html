@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Path lab: why ../ can open the wrong file</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--paper:#f4f6f3;--card:#fff;--ink:#16233a;--ink2:#46526a;--mute:#66728a;--line:#d9dfe6;--tab:#e7ebf0;--good:#1b7a4f;--goodbg:rgba(27,122,79,.12);--bad:#b83224;--badbg:rgba(184,50,36,.11);--warn:#8a5a00;--warnbg:rgba(138,90,0,.12);
+--code:#141d2e;--codeink:#e6ebf5;--codemute:#8d9ab3;--codeline:#26324a;--cgood:#4ade80;--cbad:#fb7185;--cmark:#f2c230;--cmarkbg:rgba(242,194,48,.2);--cacc:#7dd3fc;
+--site:#fff;--siteink:#1a2433;--siteline:#e2e7ee;--sitemute:#5f6e80;--sitebrand:#1d3b4a;
+--sans:'Figtree',system-ui,sans-serif;--disp:'Bricolage Grotesque','Figtree',sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0e131c;--card:#161d2a;--ink:#e8edf6;--ink2:#a7b2c6;--mute:#8490a6;--line:#28324a;--tab:#1e2738;--good:#4ade80;--goodbg:rgba(74,222,128,.13);--bad:#fb7185;--badbg:rgba(251,113,133,.14);--warn:#fbbf24;--warnbg:rgba(251,191,36,.13)}}
+:root[data-theme="dark"]{--paper:#0e131c;--card:#161d2a;--ink:#e8edf6;--ink2:#a7b2c6;--mute:#8490a6;--line:#28324a;--tab:#1e2738;--good:#4ade80;--goodbg:rgba(74,222,128,.13);--bad:#fb7185;--badbg:rgba(251,113,133,.14);--warn:#fbbf24;--warnbg:rgba(251,191,36,.13)}
+html,body{overflow-x:clip}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:400 16px/1.6 var(--sans);background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--paper);z-index:60}
+h1,h2{font-family:var(--disp);letter-spacing:-.02em;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+p,li{text-wrap:pretty}
+code,pre,input{font-family:var(--mono)}
+button{font-family:var(--sans)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--paper);padding:14px 0;font:600 15px var(--disp);color:var(--ink2);border-bottom:1px solid var(--line)}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.08;font-weight:600;margin:36px 0 12px;max-width:18ch}
+.lead{font-size:17px;color:var(--ink2);max-width:62ch;margin-bottom:12px}
+.lead code,.notes code,.warm code{font-size:.85em;padding:1px 6px;border-radius:5px;background:var(--tab);color:var(--ink)}
+.safe{font-size:13.5px;color:var(--warn);background:var(--warnbg);padding:7px 12px;border-radius:8px;display:inline-block;margin-bottom:22px}
+.warm{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 18px;margin-bottom:26px}
+.warm summary{cursor:pointer;font-weight:600}
+.spl{display:grid;gap:8px;margin:14px 0}
+.sp{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;width:100%;text-align:left;font:400 13px var(--mono);padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);cursor:pointer}
+.sp small{font:400 13px var(--sans);color:var(--ink2)}
+.sp.sel{border-color:var(--ink)}.sp.good{background:var(--goodbg)}.sp.bad{background:var(--badbg)}
+.clue{display:none;font-size:14px;color:var(--ink2);margin-top:12px}.clue.show{display:block}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:14px}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--tab);border-radius:11px;padding:4px}
+.tb{cursor:pointer;border:0;background:transparent;color:var(--ink2);padding:7px 14px;border-radius:8px;font-size:14px;font-weight:500;transition:background-color .15s,color .15s}
+.tb:hover{color:var(--ink)}.tb.on{background:var(--ink);color:var(--paper)}
+.warm>.tb{background:var(--tab)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;align-items:start;margin-top:26px}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(min-width:901px){.left{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px)}}
+.browser{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--site);color:var(--siteink)}
+.urlbar{display:flex;align-items:center;padding:8px 12px;background:var(--code);color:var(--codemute);font:400 12px var(--mono);white-space:nowrap}
+.urlbar input{flex:1;min-width:0;margin-left:3px;background:var(--codeline);border:1px solid var(--codeline);border-radius:6px;color:var(--codeink);font-size:12px;padding:6px 8px}
+.urlbar input:focus-visible{outline-color:var(--cmark)}
+.site{padding:22px 22px 24px}
+.brand{font:600 20px var(--disp);color:var(--sitebrand)}
+.site h2{font-size:18px;margin-top:14px}.sub{font-size:13.5px;color:var(--sitemute)}
+.go{margin-top:14px;width:100%;background:var(--sitebrand);color:#fff;border:0;border-radius:10px;padding:11px;font:600 14px var(--sans);cursor:pointer}
+.go:hover{opacity:.9}
+.res{margin-top:14px}
+.card{border:1px solid var(--siteline);border-radius:12px;padding:14px 16px;font-size:14px}
+.card b{display:block;font:600 16px var(--disp)}.card small{color:var(--sitemute)}
+.card.err{background:rgba(184,50,36,.07);border-color:rgba(184,50,36,.3);color:#8a1c1c}
+.dump{background:var(--code);color:var(--codeink);border-radius:12px;padding:13px 15px}
+.dump small{display:block;color:var(--cbad);font-size:12.5px;margin-bottom:6px}
+.dump pre{font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+.verdict{margin-top:14px;padding:10px 14px;border-radius:10px;font-size:14px;display:none}
+.verdict.show{display:block}.verdict.ok{background:var(--goodbg);color:var(--good)}.verdict.bad{background:var(--badbg);color:var(--bad)}.verdict.warn{background:var(--warnbg);color:var(--warn)}
+.pred{margin-top:14px;font-size:14px;color:var(--ink2)}.pred:empty{display:none}
+.pred button{display:block;width:100%;text-align:left;margin-top:6px;font:400 12.5px var(--mono);padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);cursor:pointer}
+.pred b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips .tb{font:400 12px var(--mono);padding:6px 11px;border:1px solid var(--line);border-radius:99px;background:transparent;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.chips .tb:hover{border-color:var(--ink)}
+.chiph{font-size:14px;color:var(--mute);margin-top:18px}
+.pipe{list-style:none;position:relative;padding-left:28px;display:grid;gap:22px}
+.pipe::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:1px;background:var(--line)}
+.st{position:relative}
+.st::before{content:"";position:absolute;left:-28px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--paper);border:1.5px solid var(--mute);transition:background-color .25s,border-color .25s}
+.st.on::before{background:var(--ink);border-color:var(--ink)}
+.sh{font:600 15px var(--disp);color:var(--mute);margin-bottom:8px;transition:color .25s}.st.on .sh{color:var(--ink)}
+.pn{background:var(--code);color:var(--codeink);border-radius:12px;overflow:hidden;border:1px solid var(--code)}
+.st.on .pn{border-color:var(--cacc)}
+.sb{padding:12px 15px;font:400 12.5px/1.8 var(--mono);white-space:pre-wrap;word-break:break-word;overflow-x:auto}
+.k{color:var(--cacc);font-weight:500}.mut{color:var(--codemute)}
+mark{border-radius:4px;padding:1px 5px;color:inherit}
+mark.slot{background:var(--cmarkbg);color:var(--cmark)}mark.inj{background:rgba(251,113,133,.18);color:var(--cbad)}mark.ph{background:rgba(74,222,128,.15);color:var(--cgood)}
+.expl{padding:11px 15px;border-top:1px solid var(--codeline);font-size:14px;color:var(--codeink)}
+.expl code{color:var(--cacc);font-size:12.5px}
+.code{display:none;border-top:1px dashed var(--codeline);color:var(--codemute)}body.sc .code{display:block}
+.bdg{padding:11px 15px 0;font:500 14px var(--sans);color:var(--cacc);font-variant-numeric:tabular-nums}
+.tree{padding:8px 10px;font:400 12.5px/1.7 var(--mono);max-height:300px;overflow:auto}
+.nd{display:block;width:100%;text-align:left;white-space:pre;padding:0 6px;border:0;border-left:2px solid transparent;border-radius:3px;background:none;color:var(--codemute);font:inherit}
+button.nd{cursor:pointer}button.nd:hover{color:var(--codeink);background:var(--codeline)}
+.nd.d{color:var(--codeink)}
+.nd.z{border-left-color:var(--cgood)}
+.nd.here{background:var(--cmarkbg);color:var(--codeink)}.nd.here::after{content:"   you are here";color:var(--cmark);font-family:var(--sans)}
+.nd.hit{background:rgba(74,222,128,.18);color:var(--codeink)}.nd.hit.out{background:rgba(251,113,133,.22)}
+.cl{display:block;padding:0 8px;border-left:2px solid transparent;opacity:.4}.cl.t{opacity:1;border-left-color:var(--cacc)}
+.end{padding:0 15px 11px;font:400 12.5px var(--mono);color:var(--codemute)}.end b{color:var(--codeink);font-weight:500}
+.legend{padding:9px 15px;font-size:13px;color:var(--codemute);border-top:1px solid var(--codeline)}
+.notes{margin:56px 0 0;padding-top:26px;border-top:1px solid var(--line);max-width:64ch}
+.notes h2{font-size:19px;font-weight:600;margin-bottom:10px}.notes h2~h2{margin-top:24px}
+.notes ul{padding-left:18px;color:var(--ink2);line-height:1.7}.notes li{margin-bottom:6px}.notes strong{color:var(--ink);font-weight:600}
+.prompt{margin-top:22px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.pq{flex:1;min-width:220px;font-weight:500}
+.pa{width:100%;display:none;padding:12px 16px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14.5px;color:var(--ink2)}.pa.show{display:block}.pa strong{color:var(--good)}
+.foot{margin:26px 0 60px;font-size:13px;color:var(--mute)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text}
+@media print{body>*:not(#wm-bar){display:none!important}body::before{content:"Printing is disabled.";display:block;position:static;height:auto;padding:40px;background:none;color:#000}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">Path lab</div></header>
+<main class="wrap">
+  <h1>Why ../ can open the wrong file</h1>
+  <p class="lead">Many pages turn what you type into a file path. This lab shows each step the server takes, so you can see where <code>../</code> (“go back one folder”) walks out of the folder it was meant to stay in.</p>
+  <p class="safe">Only test systems you own or have written permission to test. Everything here is simulated.</p>
+
+  <details class="warm">
+    <summary>Warm-up: which URLs probably read a file?</summary>
+    <div class="spl" id="sp"></div>
+    <button class="tb" id="spB">Check my answers</button>
+    <p class="clue" id="clue"><strong>Clue words:</strong> <code>file</code>, <code>page</code>, <code>doc</code>, <code>path</code>, <code>lang</code>, <code>template</code>, <code>name</code>. A parameter like these often feeds a file path, so it is worth testing.</p>
+  </details>
+
+  <div class="bar"><div class="tabs" id="eps"></div></div>
+  <div class="bar">
+    <div class="tabs"><button class="tb on" id="mV">Vulnerable</button><button class="tb" id="mW">Weak filter</button><button class="tb" id="mF">Fixed</button></div>
+    <div class="tabs"><button class="tb" id="pdB" aria-pressed="false">Predict first</button><button class="tb" id="scB" aria-pressed="false">Show code</button><button class="tb" id="slB">Slow motion</button></div>
+  </div>
+
+  <div class="lab">
+    <div class="left">
+      <div class="browser">
+        <div class="urlbar"><span id="pf"></span><input id="fi" aria-label="Edit the URL value, then press Enter" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div class="site">
+          <div class="brand">CatVault</div>
+          <h2 id="bT"></h2><div class="sub" id="bS"></div>
+          <button class="go" id="go"></button>
+          <div class="res" id="res" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="pred" id="pred"></div>
+      <div class="verdict" id="vd" aria-live="polite"></div>
+      <div class="chiph">Edit the URL above, or try one of these:</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <ol class="pipe" id="pipe">
+      <li class="st"><div class="sh">1. The browser sends the request</div><div class="pn"><div class="sb" id="b1"></div><div class="expl">Your input travels to the server. It decodes any <code>%xx</code> codes first.</div></div></li>
+      <li class="st"><div class="sh">2. The server builds a path</div><div class="pn"><div class="sb" id="b2"></div><div class="sb code" id="cd"></div><div class="expl" id="e2"></div></div></li>
+      <li class="st"><div class="sh">3. The path is followed on the disk</div><div class="pn"><div class="bdg" id="cn"></div><div class="tree" id="tr"></div><div class="sb" id="trc"></div><div class="end" id="en"></div>
+        <div class="legend">Green edge: allowed zone. Click any file to build the path that reaches it.</div><div class="expl" id="e3"></div></div></li>
+      <li class="st"><div class="sh">4. The server answers</div><div class="pn"><div class="sb" id="b4"></div><div class="expl" id="e4"></div></div></li>
+    </ol>
+  </div>
+
+  <section class="notes">
+    <h2>Remember</h2>
+    <ul>
+      <li><strong>A path is an address.</strong> <code>/var/www/app/images/cat1.jpg</code> lists the folders to walk through.</li>
+      <li><strong><code>../</code> goes up one folder.</strong> Count from the endpoint’s own start folder, because each one starts somewhere different.</li>
+      <li><strong>Banning <code>../</code> is not a fix.</strong> Try Weak filter with the filter and encoded chips. The real fix is never building a path from user input.</li>
+      <li><strong>Path traversal reads a file; LFI makes the server run it.</strong> On the Page loader, try the chip that reaches <code>setup.php</code>.</li>
+      <li><strong>If <code>../</code> is blocked, try encoding it.</strong> <code>%2e%2e%2f</code> or, if that’s stripped too, double-encode it as <code>%252e%252e%252f</code>.</li>
+      <li><strong>If a relative chain is blocked, try an absolute path.</strong> Something like <code>/etc/passwd</code> skips the base folder entirely on systems that allow it.</li>
+      <li><strong>A filter that only strips <code>../</code> once can be nested past.</strong> <code>....//</code> turns into <code>../</code> once that one pass runs.</li>
+      <li><strong>A “starts with” check can be fooled by a sibling folder.</strong> A folder like <code>images-private</code> shares the same prefix as <code>images</code> without being inside it.</li>
+      <li><strong>Null byte tricks (<code>file.php%00.jpg</code>) are legacy.</strong> They worked on old runtimes only — don’t expect them on a modern stack.</li>
+    </ul>
+    <h2>Where else can input hide?</h2>
+    <ul><li>A path segment such as <code>/static/…</code>, a POST or JSON field, a cookie such as <code>theme=dark.css</code>, or a header. Any value that ends up in a file path counts.</li></ul>
+    <h2>Words</h2>
+    <ul><li><strong>Path:</strong> the address of a file. <strong>Directory:</strong> a folder. <strong>Traversal:</strong> walking up and down folders. <strong>LFI:</strong> local file inclusion.</li></ul>
+    <div class="prompt"><div class="pq">In the vulnerable code, which line is the bug?</div><button class="tb" id="cp">Reveal answer</button>
+      <div class="pa" id="pa"><strong><code>path = os.path.join(BASE, …)</code></strong> builds a path from user input and never checks that the result stays inside the start folder.</div></div>
+  </section>
+
+  <section class="notes" id="techs">
+    <h2>Accuracy notes</h2>
+    <ul>
+      <li><strong>Path traversal vs LFI.</strong> Path traversal manipulates a path to reach an unintended file. LFI is when the app then includes or runs that file as code. Reading a file is not the same as running it — see the Page loader tab above.</li>
+      <li><strong>/etc/passwd is just a common demo target.</strong> It shows a traversal works on Linux, not that every server exposes it or that it’s always worth reading.</li>
+      <li><strong>Null byte injection is legacy.</strong> It worked against older, unpatched runtimes. Don’t expect it to bypass checks on a modern stack.</li>
+      <li><strong>Decoding depends on the stack.</strong> Whether a server decodes a payload once, twice, or not at all depends on the server, framework and how many layers process the request. Test, don’t assume.</li>
+      <li><strong>A failed payload proves very little.</strong> A black-box tester can only infer filtering from what comes back. A blocked response doesn’t confirm there’s no traversal, or which filter is in place — only that this payload didn’t get through.</li>
+    </ul>
+  </section>
+  <p class="foot">A classroom simulation with made-up files. It never reads a real file system.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const K=s=>`<span class="k">${s}</span>`,mk=(c,t)=>`<mark class="${c}">${esc(t)}</mark>`;
+const dec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+const A="/var/www/app/";
+const FS={[A+"images/cat1.jpg"]:"cat",[A+"images/cat2.jpg"]:"cat",[A+"pages/about.html"]:"<h1>About CatVault</h1>",[A+"pages/contact.html"]:"<h1>Contact us</h1>",
+[A+"downloads/invoice.pdf"]:"(PDF data)",[A+"secrets.txt"]:"API_KEY=demo-not-a-real-key",[A+".env"]:"DB_USER=admin\nDB_PASSWORD=not-a-real-password",
+[A+"config/setup.php"]:"<?php echo 'setup done'; ?>","/home/user/notes.txt":"remember to change the password",
+"/etc/passwd":"root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000::/home/user:/bin/bash"};
+const T=(()=>{const m=new Map([["/",0]]);for(const p of Object.keys(FS)){const ps=p.split("/").filter(Boolean);let c="";ps.forEach((s,i)=>{c+="/"+s;m.set(c,i===ps.length-1?1:0)});}
+  return [...m].sort((a,b)=>a[0]<b[0]?-1:1).map(([p,f])=>{const ps=p.split("/").filter(Boolean);return [ps.length,ps.length?ps[ps.length-1]:"/",p,f];});})();
+const EP=[
+{tab:"Image viewer",id:"image",path:"/image",param:"file",base:A+"images",def:"cat1.jpg",title:"Open a photo",sub:"Available: cat1.jpg, cat2.jpg",btn:"Open photo",act:"send_file",known:["cat1.jpg","cat2.jpg"],ok:"the photo is returned."},
+{tab:"Page loader",id:"page",path:"/index",param:"page",base:A+"pages",def:"about.html",title:"Load a page",sub:"Pages: about.html, contact.html",btn:"Load page",act:"include",known:["about.html","contact.html"],ok:"the page is displayed."},
+{tab:"Download",id:"dl",path:"/download",param:"doc",base:A+"downloads",def:"invoice.pdf",title:"Download a document",sub:"Available: invoice.pdf",btn:"Download",act:"send_file",known:["invoice.pdf"],ok:"the document is sent."}];
+const SP=[["/image?file=cat1.jpg",1,"Reads a file: the value names a file."],["/search?q=cats",0,"Not a file: a search word is not a path."],["/index?page=about.html",1,"Reads a file: a page name loads a page file."],["/login?user=alice",0,"Not a file: a user name is looked up, not opened."]];
+let ep=EP[0],BASE=ep.base,BS=[],mode="v",ran=false,busy=false,predOn=false,ov=null,tp=null,sel=new Set(),chk=false;
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const fd=()=>ep.base.split("/").pop()+"/";
+
+function resolve(s){
+  let pos=BS.slice(),ups=0;const abs=s.startsWith("/"),pth=()=>"/"+pos.join("/"),tr=[{l:"start",p:BASE}];
+  if(abs){pos=[];tr.push({l:"/ (jump to top)",p:"/"});}
+  for(const p of s.split("/")){
+    if(p===""||p===".")continue;
+    if(p===".."){ups++;pos.pop();tr.push({l:"../",p:pth()});}else{pos.push(p);tr.push({l:p,p:pth()});}
+  }
+  return {path:pth(),tr,ups,abs};
+}
+function calc(){
+  const v=$("fi").value,d1=dec(v);
+  if(mode==="f"){const found=ep.known.includes(v),path=found?BASE+"/"+v:null;return {v,d1,fixed:true,found,path,hit:path};}
+  let f=null,s=d1;
+  if(mode==="w"){f=d1.split("../").join("");s=dec(f);}
+  const r=resolve(s),ok=FS[r.path]!==undefined;
+  return {v,d1,f,s,r,ok,out:!r.path.startsWith(BASE+"/"),hit:ok?r.path:null,content:FS[r.path]};
+}
+const ex=c=>ep.id==="page"&&!c.fixed&&c.ok&&c.r.path.endsWith(".php");
+const out0=c=>(c.content.match(/echo '(.*?)'/)||[])[1]||"";
+function rel(p){const ps=p.split("/").filter(Boolean);let i=0;while(i<BS.length&&BS[i]===ps[i])i++;return "../".repeat(BS.length-i)+ps.slice(i).join("/");}
+function code(){
+  const v=ep.param,src=`request.args["${v}"]`;
+  if(mode==="f")return `${v} = ${src}\nrow = db.find("${ep.id}", ${v})   # known files only\nif row is None: return 404\nreturn ${ep.act}(row.path)`;
+  const mid=mode==="w"?`${v} = ${v}.replace("../", "")   # "fix"\n${v} = unquote(${v})\n`:"";
+  return `BASE = "${ep.base}"\n${v} = ${src}\n${mid}path = os.path.join(BASE, ${v})\nreturn ${ep.act}(path)`;
+}
+const E2={v:"The server adds your input to the end of its start folder. It never checks where the result ends up.",
+  w:"The server removes <code>../</code> once, then decodes the text. A trick can rebuild <code>../</code> after the removal.",
+  f:"The server never builds a path from your input. It only checks it against a list of known files."};
+function s2(c){
+  const L=(a,b)=>`<span class="mut">${a.padEnd(13)}</span>${b}\n`;
+  if(c.fixed)return L("your input",mk("slot",c.v))+L("known files",esc(ep.known.join(", ")))+L("found?",c.found?mk("ph","yes"):mk("inj","no, nothing to open"));
+  let o=L("start folder",BASE+"/")+L("your input",mk("slot",c.d1));
+  if(mode==="w")o+=L("remove ../",mk("slot",c.f))+L("decode again",mk("slot",c.s));
+  return o+L("joined path",(c.r.abs?"":BASE+"/")+mk("slot",c.s));
+}
+function tree(c){
+  const here=ov!==null?ov:(c.fixed?(c.found?c.path:BASE):c.r.path);
+  return T.map(([d,n,p,f])=>{
+    const z=p===BASE||p.startsWith(BASE+"/");
+    const cl="nd"+(f?"":" d")+(z?" z":"")+(p===here?" here":"")+(p===c.hit&&ov===null?" hit"+(!c.fixed&&c.out?" out":""):"");
+    const t=esc("  ".repeat(d)+n+(f||p==="/"?"":"/"));
+    return f?`<button class="${cl}" data-p="${p}">${t}</button>`:`<span class="${cl}">${t}</span>`;
+  }).join("");
+}
+function e3(c){
+  if(c.fixed)return c.found?"The name was on the list, so that file was opened. Nothing depends on <code>../</code>.":"The input is not on the list, so nothing is opened. <code>../</code> changes nothing because no path is built from it.";
+  if(c.r.abs)return "A path that starts with <code>/</code> ignores the start folder and begins at the very top of the server.";
+  if(!c.r.ups)return `No <code>../</code>, so the marker stays inside <code>${fd()}</code>.`;
+  return `Each <code>../</code> moves the marker up one folder from <code>${fd()}</code>. Nothing checks that it stays in the green zone, so the server ${c.out?"leaves it":"happens to stay in it"}.`;
+}
+function e4(c){
+  if(c.fixed)return c.found?"200 OK: the known file is returned.":"404 Not Found: the input is not on the list.";
+  if(ex(c))return "200 OK: this is LFI. The server <b>ran</b> the file as code, not just read it.";
+  if(c.ok)return c.out?"200 OK: the server returns a file it was never meant to share.":"200 OK: "+ep.ok;
+  return "404 Not Found: there is no file at that path.";
+}
+function page(c){
+  const p=c.fixed?c.path:c.r.path,name=p?p.split("/").pop():"";
+  if(c.fixed?!c.found:!c.ok)return '<div class="card err"><b>404 Not Found</b><small>No such file.</small></div>';
+  if(ex(c))return `<div class="dump"><small>The server ran ${esc(p)} and sent back its output:</small><pre>${esc(out0(c))}</pre></div>`;
+  if(c.fixed||!c.out)return `<div class="card"><b>${esc(name)}</b><small>Served from ${fd()}</small></div>`;
+  return `<div class="dump"><small>The server sent back ${esc(p)}:</small><pre>${esc(c.content)}</pre></div>`;
+}
+function verdict(c){
+  if(c.fixed)return c.found?["ok","Normal: a known file was served."]:["warn","Blocked: not a known file, so nothing was opened."];
+  if(ex(c))return ["bad",`LFI: the server ran ${esc(c.r.path)} as code, outside ${fd()}.`];
+  if(c.ok)return c.out?["bad",`The server opened ${esc(c.r.path)}, outside ${fd()}.`]:["ok",`Normal: the file came from ${fd()}.`];
+  return c.out?["warn","Nothing is at that path (404), but the path still left the start folder."]:["warn",`No such file in ${fd()} (404).`];
+}
+function render(){
+  const c=calc();
+  $("b1").innerHTML=`${K("GET")} ${ep.path}?${ep.param}=${esc(c.v)}\n<span class="mut">input        </span>${esc(ep.param)} = ${mk("slot",c.v)}`+(c.v.includes("%")?`\n<span class="mut">decoded to   </span>${esc(c.d1)}`:"");
+  $("b2").innerHTML=s2(c);$("cd").textContent=code();$("e2").innerHTML=E2[mode];
+  $("cn").textContent=c.fixed?`Allowed zone: ${fd()} only. No path is built from your input.`:(c.r.abs?"Starts with / and jumps to the top of the server":`${c.r.ups} × ../ = up ${c.r.ups} folder${c.r.ups===1?"":"s"} from ${fd()}`);
+  $("tr").innerHTML=tree(c);
+  $("trc").innerHTML=c.fixed?"":c.r.tr.map((t,i)=>`<span class="cl${tp===null||i<=tp?" t":""}">${esc(t.l.padEnd(17))}${esc(t.p)}</span>`).join("");
+  $("en").innerHTML=c.fixed?"":`Path ends at <b>${esc(c.r.path)}</b>${c.out?" (outside the allowed zone)":""}`;
+  $("e3").innerHTML=e3(c);
+  $("b4").innerHTML=c.hit?`${esc(c.hit)}\n`+(ex(c)?`<span class="mut">runs as code, output:</span> ${esc(out0(c))}`:`<span class="mut">contents:</span> ${esc(c.fixed||!c.out?(ep.id==="image"?"(image data)":(c.content||"(file data)")):c.content)}`):`${esc(c.fixed?c.v:c.r.path)}\n<span class="mut">no file opened</span>`;
+  $("e4").innerHTML=e4(c);
+  $("res").innerHTML=ran?page(c):"";
+  const vd=$("vd");if(ran){const[t,x]=verdict(c);vd.className="verdict show "+t;vd.innerHTML=x;}else vd.className="verdict";
+}
+function ask(){return new Promise(res=>{
+  const c=calc(),cor=c.r.path,pool=Object.keys(FS).filter(p=>p!==cor),k=c.v.length%pool.length;
+  const o=[cor,pool[k],pool[(k+3)%pool.length]],r=c.v.length%3,opts=[...o.slice(r),...o.slice(0,r)],pd=$("pred");
+  pd.innerHTML=`<b>Before it runs:</b> which path will the server end up at?`+opts.map(p=>`<button data-p="${esc(p)}">${esc(p)}</button>`).join("");
+  pd.onclick=e=>{const b=e.target.closest("button");if(!b)return;pd.onclick=null;
+    pd.innerHTML=b.dataset.p===cor?`<b>Correct.</b> It ends at ${esc(cor)}.`:`<b>Not quite.</b> It ends at ${esc(cor)}. Count the <code>../</code> from ${fd()} again.`;res();};
+});}
+async function run(slow){
+  if(busy)return;busy=true;ran=false;ov=null;tp=null;$("pred").innerHTML="";
+  const st=[...$("pipe").children];st.forEach(x=>x.classList.remove("on"));render();
+  if(predOn&&mode!=="f")await ask();
+  for(let i=0;i<st.length;i++){
+    st[i].classList.add("on");
+    if(i===2&&slow&&mode!=="f"){const tr=calc().r.tr;for(let j=0;j<tr.length;j++){tp=j;ov=tr[j].p;render();await wait(800);}tp=null;ov=null;render();}
+    else if(!still)await wait(450);
+  }
+  ran=true;render();busy=false;
+}
+function reset(){ran=false;ov=null;tp=null;$("pred").innerHTML="";[...$("pipe").children].forEach(x=>x.classList.remove("on"));render();}
+function chips(){
+  const r=rel(A+".env"),tr=s=>s.replace(/\.\.\//g,"....//"),en=s=>s.replace(/\.\.\//g,"%252e%252e%252f");
+  const L=[ep.def,r,rel("/etc/passwd"),tr(r),en(r)];if(ep.id==="page")L.push(rel(A+"config/setup.php"));
+  $("chips").innerHTML=L.map(v=>`<button class="tb" data-v="${esc(v)}">${esc(v)}</button>`).join("");
+}
+function setEp(i){
+  ep=EP[i];BASE=ep.base;BS=BASE.split("/").filter(Boolean);
+  [...$("eps").children].forEach((b,j)=>b.classList.toggle("on",j===i));
+  $("pf").textContent="catvault.example"+ep.path+"?"+ep.param+"=";
+  $("bT").textContent=ep.title;$("bS").textContent=ep.sub;$("go").textContent=ep.btn;$("fi").value=ep.def;chips();reset();
+}
+function setMode(m){mode=m;[["mV","v"],["mW","w"],["mF","f"]].forEach(([i,k])=>$(i).classList.toggle("on",k===m));reset();}
+function spR(){$("sp").innerHTML=SP.map(([u,r,w],i)=>{const s=sel.has(i),g=chk&&s===!!r;
+  return `<button class="sp${s?" sel":""}${chk?(g?" good":" bad"):""}" data-i="${i}"><span>${esc(u)}</span><small>${chk?(g?"Right. ":"Not quite. ")+esc(w):(s?"Reads a file":"Not a file")}</small></button>`;}).join("");$("clue").classList.toggle("show",chk);}
+$("eps").innerHTML=EP.map((e,i)=>`<button class="tb" data-i="${i}">${e.tab}</button>`).join("");
+$("eps").onclick=e=>{const b=e.target.closest("button");if(b)setEp(+b.dataset.i);};
+$("sp").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);chk=false;spR();};
+$("spB").onclick=()=>{chk=true;spR();};
+$("mV").onclick=()=>setMode("v");$("mW").onclick=()=>setMode("w");$("mF").onclick=()=>setMode("f");
+$("go").onclick=()=>run(false);$("slB").onclick=()=>run(true);
+$("pdB").onclick=()=>{predOn=!predOn;$("pdB").classList.toggle("on",predOn);$("pdB").setAttribute("aria-pressed",predOn);};
+$("scB").onclick=()=>{const on=document.body.classList.toggle("sc");$("scB").classList.toggle("on",on);$("scB").setAttribute("aria-pressed",on);};
+$("fi").addEventListener("input",render);$("fi").addEventListener("keydown",e=>{if(e.key==="Enter")run(false);});
+$("chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("fi").value=b.dataset.v;run(false);};
+$("tr").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("fi").value=rel(b.dataset.p);run(false);};
+$("cp").onclick=()=>{const on=$("pa").classList.toggle("show");$("cp").textContent=on?"Hide answer":"Reveal answer";};
+const WM="sonu.ohac";
+const inF=e=>e.target.closest&&e.target.closest("input");
+["copy","cut","dragstart","selectstart"].forEach(t=>document.addEventListener(t,e=>{if(!inF(e))e.preventDefault();}));
+document.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("keydown",e=>{const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(e.key==="F12"||(c&&["s","u","p","a","c","x"].includes(k)&&!inF(e))||(c&&e.shiftKey&&["i","j","c","k"].includes(k))||(e.metaKey&&e.altKey&&["i","j","c","u"].includes(k))){e.preventDefault();e.stopPropagation();}},true);
+function buildBar(){const b=document.createElement("div");b.id="wm-bar";
+  b.style.cssText="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;display:flex;align-items:center;gap:9px;padding:7px 16px 7px 12px;border-radius:99px;background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);font:500 12px var(--sans);color:var(--ink2);white-space:nowrap";
+  b.innerHTML=`<i style="width:6px;height:6px;border-radius:50%;background:var(--cmark);display:block"></i><span>Crafted by</span><b style="font:600 12px var(--mono);color:var(--ink)">${WM}</b>`;return b;}
+function ensureBar(){let b=$("wm-bar");if(b){const cs=getComputedStyle(b),r=b.getBoundingClientRect();
+  if(!(cs.display==="none"||cs.visibility==="hidden"||parseFloat(cs.opacity)<.5||r.width<40||r.height<10||b.textContent.indexOf(WM)===-1))return;b.remove();}
+  document.body.appendChild(buildBar());}
+ensureBar();new MutationObserver(ensureBar).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]});setInterval(ensureBar,2000);
+spR();setEp(0);
+</script>
+</body>
+</html>
